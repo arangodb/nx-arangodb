@@ -185,6 +185,24 @@ def get_arangodb_graph(
     )
 
 
+def add_isolated_vertices(
+    db: StandardDatabase, adb_graph: Graph, vertex_ids_to_index: dict[str, int]
+) -> None:
+    """Append vertices that have no edges to a COO vertex index, in place.
+
+    The COO load indexes only vertices that appear in an edge, so without this
+    a vertex with no edges is missing from the NetworkX-cuGraph graph.
+    """
+    v_cols = adb_graph.vertex_collections()
+    if len(vertex_ids_to_index) == sum(db.collection(c).count() for c in v_cols):
+        return
+
+    for col in v_cols:
+        query = "FOR v IN @@col RETURN v._id"
+        for vertex_id in db.aql.execute(query, bind_vars={"@col": col}, stream=True):
+            vertex_ids_to_index.setdefault(vertex_id, len(vertex_ids_to_index))
+
+
 def json_serializable(cls):
     """Decorator to make a class JSON serializable. Only used for
     the NodeAttrDict, EdgeAttrDict, and GraphAttrDict classes.

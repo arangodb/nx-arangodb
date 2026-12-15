@@ -432,6 +432,62 @@ def test_shortest_path(load_karate_graph: Any) -> None:
     assert r_3 != r_4
 
 
+def create_graph_with_isolated_vertex(graph_cls: type[nxadb.Graph]) -> nxadb.Graph:
+    graph_name = "IsolatedVertexGraph"
+    db.delete_graph(graph_name, drop_collections=True, ignore_missing=True)
+    G_nx = nx.Graph([(0, 1), (1, 2)])
+    G_nx.add_node(3)  # no edges
+    return graph_cls(
+        name=graph_name,
+        incoming_graph_data=G_nx,
+        default_node_type="node",
+        write_async=False,
+    )
+
+
+def test_add_isolated_vertices() -> None:
+    graph = create_graph_with_isolated_vertex(nxadb.Graph)
+    *_, vertex_ids_to_index, _ = nxadb.classes.function.get_arangodb_graph(
+        adb_graph=graph.adb_graph,
+        load_node_dict=False,
+        load_adj_dict=False,
+        load_coo=True,
+        edge_collections_attributes=set(),
+        load_all_vertex_attributes=False,
+        load_all_edge_attributes=True,
+        is_directed=False,
+        is_multigraph=False,
+        symmetrize_edges_if_directed=False,
+        read_parallelism=graph.read_parallelism,
+        read_batch_size=graph.read_batch_size,
+    )
+    assert "node/3" not in vertex_ids_to_index
+
+    nxadb.classes.function.add_isolated_vertices(
+        db, graph.adb_graph, vertex_ids_to_index
+    )
+    assert sorted(vertex_ids_to_index) == ["node/0", "node/1", "node/2", "node/3"]
+    assert sorted(vertex_ids_to_index.values()) == [0, 1, 2, 3]
+
+    db.delete_graph(graph.name, drop_collections=True)
+
+
+@pytest.mark.parametrize("graph_cls", [nxadb.Graph, nxadb.DiGraph])
+def test_gpu_pagerank_keeps_isolated_vertices(graph_cls: type[nxadb.Graph]) -> None:
+    if not run_gpu_tests:
+        pytest.skip("GPU tests are disabled")
+
+    graph = create_graph_with_isolated_vertex(graph_cls)
+    res_gpu = nx.pagerank(graph)
+    res_cpu = nx.pagerank(graph, use_gpu=False)
+
+    assert graph.nxcg_graph is not None
+    assert graph.nxcg_graph.number_of_nodes() == 4
+    assert_pagerank(res_gpu, res_cpu, 5)
+
+    db.delete_graph(graph.name, drop_collections=True)
+
+
 @pytest.mark.parametrize(
     "graph_cls",
     [

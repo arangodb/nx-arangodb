@@ -336,7 +336,11 @@ class Graph(nx.Graph):
             self._username, self._password = db._conn._auth
             return
 
-        if not all([self._hosts, self._username, self._password, self._db_name]):
+        # An empty password is valid (e.g. a local server without authentication)
+        if (
+            not all([self._hosts, self._username, self._db_name])
+            or self._password is None
+        ):
             m = "Database environment variables not set. Can't connect to the database"
             logger.warning(m)
             self.__db = None

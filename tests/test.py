@@ -3,7 +3,7 @@ from typing import Any, Callable, Dict, Union
 
 import networkx as nx
 import pytest
-from arango.exceptions import DocumentInsertError
+from arango.exceptions import DocumentInsertError, ServerConnectionError
 from phenolrs.networkx.typings import (
     DiGraphAdjDict,
     GraphAdjDict,
@@ -86,6 +86,13 @@ def test_adb_graph_init(graph_cls: type[nxadb.Graph]) -> None:
     # Rename of an adb graph is not allowed
     with pytest.raises(ValueError):
         G.name = "RenamedTestGraph"
+
+
+def test_empty_password_is_used_not_treated_as_unset(monkeypatch: Any) -> None:
+    monkeypatch.setenv("DATABASE_PASSWORD", "")
+    # The test server has a password, so connecting with "" must fail to authenticate
+    with pytest.raises(ServerConnectionError):
+        nxadb.Graph(name="EmptyPasswordGraph")
 
 
 def test_multiple_graph_sessions():

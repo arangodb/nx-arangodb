@@ -32,6 +32,10 @@ try:
     import cupy as cp
     import nx_cugraph as nxcg
 
+    # Installed is not enough: with no visible device, cupy calls fail later
+    if cp.cuda.runtime.getDeviceCount() == 0:
+        raise RuntimeError("no CUDA device found")
+
     GPU_AVAILABLE = True
     logger.info("NetworkX-cuGraph is available.")
 except Exception as e:
@@ -347,6 +351,9 @@ if GPU_AVAILABLE:
 
         start_time = time.time()
 
+        nxadb.classes.function.add_isolated_vertices(
+            G.db, G.adb_graph, vertex_ids_to_index
+        )
         N = len(vertex_ids_to_index)
         src_indices_cp = cp.array(src_indices)
         dst_indices_cp = cp.array(dst_indices)
